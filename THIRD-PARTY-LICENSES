@@ -1,0 +1,41 @@
+AI-DLC Lean includes the following third-party material.
+
+-------------------------------------------------------------------------------
+pstack 0.15.32
+Source:   https://github.com/cursor/plugins/tree/main/pstack
+License:  MIT
+Location: kit-pstack/ (the optional quality pack, installed with --with-pstack)
+
+Modifications: the cards are adapted for AI-DLC Lean on Kiro CLI by
+tools/vendor_pstack.py (skills renamed to pstack-<name>, host-specific adapter
+lines removed, references to cards that are not shipped rewritten, and a short
+"In AI-DLC Lean" section added to pstack-correct); the
+pstack-interrogate and pstack-swarm SKILL.md files, the three agent cards in
+kit-pstack/.kiro/agents/ and kit-pstack/.kiro/steering/aidlc-lean-pstack.md are
+written for this project. The pstack-interrogate reference files are copied
+with small edits. Every SKILL.md in kit-pstack/.kiro/skills/ ends with an
+attribution footer.
+A copy of the license ships as kit-pstack/LICENSE-pstack and is installed as
+.kiro/aidlc-lean/LICENSE-pstack.
+
+MIT License
+
+Copyright (c) 2026 Lauren Tan
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
