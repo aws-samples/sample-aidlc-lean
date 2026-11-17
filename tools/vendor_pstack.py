@@ -65,7 +65,7 @@ COPIED = {
          "Read the PR description and `git log -p` for the touched files."),
         ("Same rules as `why`. Cite", "Cite"),
         ("6. For a big or wide change, run it as an `arena`. Ask more than one model the same question and merge the answers.",
-         "6. For a big or wide change, ask more than one model: dispatch `lean-reviewer-opus` and `lean-reviewer-k3` in "
+         "6. For a big or wide change, ask two reviewers: dispatch `lean-reviewer-opus` and `lean-reviewer-second` in "
          "parallel with the same question and the diff (skill `pstack-swarm`) and merge the answers."),
         ("Write it through `unslop`, cite real code,", "Write it plainly, without filler, cite real code,"),
     ],
@@ -91,12 +91,12 @@ SHIPPED = set(COPIED) | {"interrogate", "swarm"}
 
 INTERROGATE = """---
 name: pstack-interrogate
-description: Multi-model adversarial review of a change. Use at the AI-DLC Lean review step, or for "interrogate", "adversarial review", "multi-model review", "stress test this". Two reviewers on different models challenge the change and you write a synthesized verdict to the intent's review.md.
+description: Multi-model adversarial review of a change. Use at the AI-DLC Lean review step, or for "interrogate", "adversarial review", "multi-model review", "stress test this". Two read-only reviewers, one on Claude Opus 5.5 and one on the session's model, challenge the change and you write a synthesized verdict to the intent's review.md.
 ---
 
 # Interrogate: multi-model review
 
-Dispatch one reviewer per model to review a change adversarially. The adversarial signal comes from model diversity, not assigned personas. The deliverable is a synthesized verdict in `aidlc-docs/<intent>/construction/build-and-test/review.md`. Do NOT auto-apply changes while reviewing.
+Dispatch two reviewers to review a change adversarially. The adversarial signal comes from fresh contexts and model diversity (when their models differ), not assigned personas. The deliverable is a synthesized verdict in `aidlc-docs/<intent>/construction/build-and-test/review.md`. Do NOT auto-apply changes while reviewing.
 
 ## Step 1, Scope
 
@@ -128,26 +128,26 @@ The brief records what the reviewers were shown: do not change it after the disp
 In ONE message, call `invoke_sub_agent` twice:
 
 - `lean-reviewer-opus`
-- `lean-reviewer-k3`
+- `lean-reviewer-second`
 
 Give both the same short prompt that names the brief, for example: "Adversarial review: read aidlc-docs/<intent>/construction/build-and-test/review-brief.md and follow it. Return your findings in your reply." Never paste the brief into the prompt. Kiro starts a subagent only after its call has been written out in full, so a long prompt starts the second reviewer late and spends the brief's tokens twice; with short prompts both start together.
 
-Their models are fixed in `.kiro/agents/`. If one fails to start, for example because that model is not enabled on this Kiro install, say so and continue with the other.
+Their models are set in `.kiro/agents/`: the `lean-reviewer-opus` card names claude-opus-5.5; the `lean-reviewer-second` card names none, so it runs on the session's model unless a person added a `model:` line. If both run on the same model, say so under Reviewers in review.md. If one fails to start, for example because its model is not enabled on this Kiro install, say so and continue with the other.
 
 Each reviewer returns its findings in its reply. It can read and search the repo for context, but it cannot change files or run commands.
 
 ## Step 5, Synthesize
 
 As results come back, build one picture.
-- Merge findings that describe the same issue differently, and note which models raised each.
-- Findings that both models raised independently are the highest signal.
-- Read a lone model's finding, but weight it accordingly.
-- Note disagreements. If one model flags something and the other explicitly says the opposite, that is context for the verdict.
+- Merge findings that describe the same issue differently, and note which reviewers raised each.
+- Findings that both reviewers raised independently are the highest signal.
+- Read a lone reviewer's finding, but weight it accordingly.
+- Note disagreements. If one reviewer flags something and the other explicitly says the opposite, that is context for the verdict.
 - When a reviewer names a command or test that would confirm a finding, run it yourself and use the result.
 
 ## Step 6, Lead judgment
 
-You are the lead reviewer: a pragmatic senior engineer, not a neutral aggregator. Read `references/lead-judgment.md`. Put every finding in one bucket, with the model(s) that raised it and a one-line rationale:
+You are the lead reviewer: a pragmatic senior engineer, not a neutral aggregator. Read `references/lead-judgment.md`. Put every finding in one bucket, with the reviewer(s) that raised it and a one-line rationale:
 
 - **Act on**: real issues affecting correctness, security or maintainability; they would block a real PR.
 - **Consider**: legitimate, but not clearly worth fixing now.
@@ -179,7 +179,7 @@ Open a todo list with one entry per phase before launching anything: 1. Frame, 2
    - or mix both.
 3. Pick the workers:
    - `lean-worker` runs on the session's model and can write files and use the shell;
-   - `lean-reviewer-opus` and `lean-reviewer-k3` give model diversity for judgment-heavy questions. They are read-only: read tools only, no shell.
+   - `lean-reviewer-opus` (Claude Opus 5.5) and `lean-reviewer-second` (the session's model, unless a person set another in its card) give independent views for judgment-heavy questions. They are read-only: read tools only, no shell.
 4. At most 5 workers. Reviewers report only in their reply. A `lean-worker` may instead write its report to its own file, `aidlc-docs/<intent>/construction/swarm/<worker>.md`.
 
 ## Phase B: Fan out
@@ -224,12 +224,12 @@ Load these on-demand skills at the matching AI-DLC stage.
   - `pstack-principle-test-behavior-not-implementation` when writing tests;
   - `pstack-principle-fix-root-causes` when debugging.
 - **Before calling anything done**: `pstack-principle-prove-it-works`, then `lean verify`.
-- **Review**: `pstack-interrogate`, with `lean-reviewer-opus` and `lean-reviewer-k3` in parallel; the verdict goes to `aidlc-docs/<intent>/construction/build-and-test/review.md`.
+- **Review**: `pstack-interrogate`, with `lean-reviewer-opus` and `lean-reviewer-second` in parallel; the verdict goes to `aidlc-docs/<intent>/construction/build-and-test/review.md`.
 - **The human corrects the same mistake twice**: `pstack-correct`.
 
 Subagents:
 - `lean-worker` (the session's model);
-- `lean-reviewer-opus`, `lean-reviewer-k3` (read-only, no shell: put the diff in their brief).
+- `lean-reviewer-opus`, `lean-reviewer-second` (read-only, no shell: put the diff in their brief).
 
 At most 5 at once. AI-DLC Lean's gates apply to them as to you.
 """
@@ -250,12 +250,14 @@ WORKER_RULES = (BRIEF_FILE_RULE + "Write only to the paths your brief names. Run
                 "Back every claim with evidence: `file:line`, or a command and its output. If you find nothing, say so; "
                 "an empty result is valid.")
 # The reviewers are read-only by construction: their only tool group is "read" (no shell, no write).
+# lean-reviewer-second names no model, so it runs on the session's model: the pack ships no third-party model as a
+# default, and a person may add a `model:` line for another model their Kiro offers.
 # name: (model, or None for the session model; tools; description; role; rules)
 AGENTS = {
     "lean-reviewer-opus": ("claude-opus-5.5", '["read"]', REVIEWER_DESCRIPTION % "claude-opus-5.5",
                            "an independent, adversarial reviewer", REVIEWER_RULES),
-    "lean-reviewer-k3": ("kimi-k3", '["read"]', REVIEWER_DESCRIPTION % "kimi-k3",
-                         "an independent, adversarial reviewer", REVIEWER_RULES),
+    "lean-reviewer-second": (None, '["read"]', REVIEWER_DESCRIPTION % "the session model",
+                             "an independent, adversarial reviewer", REVIEWER_RULES),
     "lean-worker": (None, '["read", "write", "shell"]',
                     "AI-DLC Lean swarm worker on the session model. Dispatched by pstack-swarm.",
                     "a worker in a parallel swarm", WORKER_RULES),

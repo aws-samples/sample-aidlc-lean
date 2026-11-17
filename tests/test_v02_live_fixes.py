@@ -179,12 +179,12 @@ class Subagents(Live):
         self.assertEqual(r.returncode, 0)
         self.assertFalse(self.exists(".aidlc-lean/subagents.json"))
         self.hook("PreToolUse", {"session_id": SESSION, "tool_name": "orchestrate_subagent", "tool_input": {
-            "tasks": [{"name": "lean-reviewer-opus", "prompt": "brief A"}, {"name": "lean-reviewer-k3",
-                                                                          "prompt": "brief B"}]}})
+            "tasks": [{"name": "lean-reviewer-opus", "prompt": "brief A"},
+                      {"name": "lean-reviewer-second", "prompt": "brief B"}]}})
         pending = json.loads(self.read(".aidlc-lean/subagents.json"))["pending"]
         self.assertEqual([(d["sha256"], d["name"], d["tool"]) for d in pending],
                          [(sha("brief A"), "lean-reviewer-opus", "orchestrate_subagent"),
-                          (sha("brief B"), "lean-reviewer-k3", "orchestrate_subagent")])
+                          (sha("brief B"), "lean-reviewer-second", "orchestrate_subagent")])
         for k in range(60):
             self.dispatch("task %d" % k)
         pending = json.loads(self.read(".aidlc-lean/subagents.json"))["pending"]

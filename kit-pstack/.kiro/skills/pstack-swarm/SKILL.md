@@ -16,7 +16,7 @@ Open a todo list with one entry per phase before launching anything: 1. Frame, 2
    - or mix both.
 3. Pick the workers:
    - `lean-worker` runs on the session's model and can write files and use the shell;
-   - `lean-reviewer-opus` and `lean-reviewer-k3` give model diversity for judgment-heavy questions. They are read-only: read tools only, no shell.
+   - `lean-reviewer-opus` (Claude Opus 5.5) and `lean-reviewer-second` (the session's model, unless a person set another in its card) give independent views for judgment-heavy questions. They are read-only: read tools only, no shell.
 4. At most 5 workers. Reviewers report only in their reply. A `lean-worker` may instead write its report to its own file, `aidlc-docs/<intent>/construction/swarm/<worker>.md`.
 
 ## Phase B: Fan out

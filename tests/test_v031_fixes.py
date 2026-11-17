@@ -964,5 +964,38 @@ class AfterReleaseDesignTexts(unittest.TestCase):
         self.assertIn("Design changes, follow-ups and fixes start a new intent (`lean new <slug>`)", release)
 
 
+# ---------------------------------------------------------------- decisions-first: settled is not asked again
+SEARCH_FIRST = ("- Before asking, search `decisions.md` and requirements.md's answers and assumptions; cite what they "
+                "settle (\"per D-74\") instead of asking. A later line that answers or supersedes an entry settles it. "
+                "Each question you still ask names the IDs you checked.")
+FACTS = ("- One line per real decision or confirmed fact (interface, version, endpoint) in `decisions.md`, not a "
+         "separate questions file; a line answering or superseding another says so (\"answers D-48\").")
+TEMPLATE_RULE = ("Never rewrite an old line; add a new one that answers or supersedes it (e.g. \"answers D-2\", "
+                 "\"supersedes D-2\").")
+
+
+class DecisionsFirstTexts(unittest.TestCase):
+    def test_decisions_first_steering_construction_and_template_check_decisions_md_before_asking(self):
+        steering = kit_text("kit", ".kiro", "steering", "aidlc-lean.md")
+        questions = steering.split("## Questions and pages\n")[1].split("\n## ")[0]
+        self.assertIn(SEARCH_FIRST, questions)
+        self.assertIn(FACTS, questions)
+        construction = kit_text("kit", ".kiro", "skills", "aidlc-lean-construction", "SKILL.md")
+        design = construction.split("## Per-unit design")[1].split("\n## ")[0]
+        self.assertIn("Read decisions.md; ask only what it, requirements.md and the code leave open.", design)
+        template = kit_text("kit", ".kiro", "aidlc-lean", "templates", "decisions.md")
+        self.assertIn(TEMPLATE_RULE, template)
+        self.assertIn("confirmed fact (an interface, a version, an endpoint)", template)
+
+
+class DecisionsFirst(Fix31):
+    def test_decisions_first_an_installed_kit_and_a_new_intent_carry_the_rule(self):
+        i = self.intent()
+        steering = self.read(".kiro/steering/aidlc-lean.md")
+        self.assertIn(SEARCH_FIRST, steering)
+        self.assertIn(FACTS, steering)
+        self.assertIn(TEMPLATE_RULE, self.read(self.ipath(i, "decisions.md")))  # the page `lean new` wrote
+
+
 if __name__ == "__main__":
     unittest.main()

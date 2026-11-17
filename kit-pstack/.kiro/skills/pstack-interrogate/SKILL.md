@@ -1,11 +1,11 @@
 ---
 name: pstack-interrogate
-description: Multi-model adversarial review of a change. Use at the AI-DLC Lean review step, or for "interrogate", "adversarial review", "multi-model review", "stress test this". Two reviewers on different models challenge the change and you write a synthesized verdict to the intent's review.md.
+description: Multi-model adversarial review of a change. Use at the AI-DLC Lean review step, or for "interrogate", "adversarial review", "multi-model review", "stress test this". Two read-only reviewers, one on Claude Opus 5.5 and one on the session's model, challenge the change and you write a synthesized verdict to the intent's review.md.
 ---
 
 # Interrogate: multi-model review
 
-Dispatch one reviewer per model to review a change adversarially. The adversarial signal comes from model diversity, not assigned personas. The deliverable is a synthesized verdict in `aidlc-docs/<intent>/construction/build-and-test/review.md`. Do NOT auto-apply changes while reviewing.
+Dispatch two reviewers to review a change adversarially. The adversarial signal comes from fresh contexts and model diversity (when their models differ), not assigned personas. The deliverable is a synthesized verdict in `aidlc-docs/<intent>/construction/build-and-test/review.md`. Do NOT auto-apply changes while reviewing.
 
 ## Step 1, Scope
 
@@ -37,26 +37,26 @@ The brief records what the reviewers were shown: do not change it after the disp
 In ONE message, call `invoke_sub_agent` twice:
 
 - `lean-reviewer-opus`
-- `lean-reviewer-k3`
+- `lean-reviewer-second`
 
 Give both the same short prompt that names the brief, for example: "Adversarial review: read aidlc-docs/<intent>/construction/build-and-test/review-brief.md and follow it. Return your findings in your reply." Never paste the brief into the prompt. Kiro starts a subagent only after its call has been written out in full, so a long prompt starts the second reviewer late and spends the brief's tokens twice; with short prompts both start together.
 
-Their models are fixed in `.kiro/agents/`. If one fails to start, for example because that model is not enabled on this Kiro install, say so and continue with the other.
+Their models are set in `.kiro/agents/`: the `lean-reviewer-opus` card names claude-opus-5.5; the `lean-reviewer-second` card names none, so it runs on the session's model unless a person added a `model:` line. If both run on the same model, say so under Reviewers in review.md. If one fails to start, for example because its model is not enabled on this Kiro install, say so and continue with the other.
 
 Each reviewer returns its findings in its reply. It can read and search the repo for context, but it cannot change files or run commands.
 
 ## Step 5, Synthesize
 
 As results come back, build one picture.
-- Merge findings that describe the same issue differently, and note which models raised each.
-- Findings that both models raised independently are the highest signal.
-- Read a lone model's finding, but weight it accordingly.
-- Note disagreements. If one model flags something and the other explicitly says the opposite, that is context for the verdict.
+- Merge findings that describe the same issue differently, and note which reviewers raised each.
+- Findings that both reviewers raised independently are the highest signal.
+- Read a lone reviewer's finding, but weight it accordingly.
+- Note disagreements. If one reviewer flags something and the other explicitly says the opposite, that is context for the verdict.
 - When a reviewer names a command or test that would confirm a finding, run it yourself and use the result.
 
 ## Step 6, Lead judgment
 
-You are the lead reviewer: a pragmatic senior engineer, not a neutral aggregator. Read `references/lead-judgment.md`. Put every finding in one bucket, with the model(s) that raised it and a one-line rationale:
+You are the lead reviewer: a pragmatic senior engineer, not a neutral aggregator. Read `references/lead-judgment.md`. Put every finding in one bucket, with the reviewer(s) that raised it and a one-line rationale:
 
 - **Act on**: real issues affecting correctness, security or maintainability; they would block a real PR.
 - **Consider**: legitimate, but not clearly worth fixing now.

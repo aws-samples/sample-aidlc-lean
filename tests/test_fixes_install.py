@@ -33,6 +33,15 @@ REVIEW_MD = "aidlc-docs/<intent>/construction/build-and-test/review.md"
 # The one brief file the lead writes for its subagents; each subagent's prompt only names it.
 REVIEW_BRIEF = "aidlc-docs/<intent>/construction/build-and-test/review-brief.md"
 SWARM_BRIEF = "aidlc-docs/<intent>/construction/swarm/brief.md"
+# Model names the kit and the pack must not ship, not even as a default: the pack names only claude-opus-5.5, and
+# lean-reviewer-second runs on the session's model.
+THIRD_PARTY_MODEL = re.compile(r"kimi|moonshot|\bk3\b|gpt|openai|gemini|deepseek|qwen|llama|mistral|grok|\bglm|minimax",
+                               re.I)
+# The reviewer card that packs before lean-reviewer-second shipped, as they shipped it.
+OLD_K3 = ('---\nname: lean-reviewer-k3\ndescription: AI-DLC Lean reviewer on kimi-k3, read-only (read tools only, no '
+          'shell). Dispatched by pstack-interrogate or pstack-swarm with a short prompt that names a brief file holding '
+          'the diff.\ntools: ["read"]\nmodel: kimi-k3\n---\nYou are an independent, adversarial reviewer dispatched by '
+          'the AI-DLC Lean lead. Do exactly the task in your brief and nothing else.\n')
 
 
 def read(path):
@@ -426,17 +435,19 @@ class PstackReinstall(ReinstallMixin, Base):
             self.assertIn("See `.kiro/aidlc-lean/LICENSE-pstack`", self.read(".kiro/skills/%s/SKILL.md" % name))
 
     def test_reinstall_keeps_a_changed_model_and_the_teams_own_agents(self):  # KI-11
-        old_k3 = '---\nname: lean-reviewer-k3\ndescription: old\ntools: ["read", "shell"]\nmodel: claude-sonnet-5\n---\nold\n'
-        self.put(".kiro/agents/lean-reviewer-k3.md", old_k3)
+        # lean-reviewer-second ships with no model: line; a person added one (and widened its tools)
+        mine_second = ('---\nname: lean-reviewer-second\ndescription: old\ntools: ["read", "shell"]\n'
+                       'model: claude-sonnet-5\n---\nold\n')
+        self.put(".kiro/agents/lean-reviewer-second.md", mine_second)
         mine = "---\nname: lean-architect\ndescription: mine\n---\nx\n"
         self.put(".kiro/agents/lean-architect.md", mine)
         self.put(".kiro/agents/lean-reviewer-gpt.md", "---\nname: lean-reviewer-gpt\nmodel: gpt-5.6-terra\n---\nx\n")
         with open(self.agent("lean-reviewer-opus.md"), "a") as f:
             f.write("a body edit, model unchanged\n")
         p = self.reinstall("--with-pstack")
-        self.assertEqual(read(self.agent("lean-reviewer-k3.md")), old_k3)
-        self.assertIn("Kept .kiro/agents/lean-reviewer-k3.md: its model (claude-sonnet-5) differs from the shipped one "
-                      "(kimi-k3)", p.stdout)
+        self.assertEqual(read(self.agent("lean-reviewer-second.md")), mine_second)
+        self.assertIn("Kept .kiro/agents/lean-reviewer-second.md: its model (claude-sonnet-5) differs from the shipped "
+                      "one (none, the session model), so a person set it.", p.stdout)
         self.assertIn('Its tools line also differs from the shipped one (tools: ["read"])', p.stdout)
         self.assertEqual(read(self.agent("lean-architect.md")), mine)
         self.assertFalse(os.path.exists(self.agent("lean-reviewer-gpt.md")))
@@ -444,7 +455,49 @@ class PstackReinstall(ReinstallMixin, Base):
         for name in ("lean-reviewer-opus.md", "lean-worker.md"):  # unchanged model: the shipped file wins
             self.assertEqual(read(self.agent(name)), read(os.path.join(PACK, ".kiro/agents", name)), name)
         self.assertEqual(sorted(os.listdir(os.path.join(self.dir, ".kiro/agents"))),
-                         ["lean-architect.md", "lean-reviewer-k3.md", "lean-reviewer-opus.md", "lean-worker.md"])
+                         ["lean-architect.md", "lean-reviewer-opus.md", "lean-reviewer-second.md", "lean-worker.md"])
+
+    def test_reinstall_removes_the_old_k3_reviewer_unless_a_person_changed_its_model(self):
+        # Packs before this one shipped lean-reviewer-k3.md (model: kimi-k3); lean-reviewer-second.md replaces it.
+        self.put(".kiro/agents/lean-reviewer-k3.md", OLD_K3)
+        p = run_install(self.dir)  # without --with-pstack the pack, and so its old card, is left as it is
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(read(self.agent("lean-reviewer-k3.md")), OLD_K3)
+        p = self.reinstall("--with-pstack")
+        self.assertFalse(os.path.exists(self.agent("lean-reviewer-k3.md")))
+        self.assertIn("Removed .kiro/agents/lean-reviewer-k3.md (from an older pack; lean-reviewer-second.md replaces "
+                      "it).", p.stdout)
+        self.assertEqual(sorted(os.listdir(os.path.join(self.dir, ".kiro/agents"))),
+                         ["lean-reviewer-opus.md", "lean-reviewer-second.md", "lean-worker.md"])
+        p = self.reinstall("--with-pstack")  # nothing old left: no third-party model in what install.sh says
+        self.assertIsNone(THIRD_PARTY_MODEL.search(p.stdout + p.stderr), p.stdout + p.stderr)
+        for changed, model in ((OLD_K3.replace("model: kimi-k3", "model: claude-sonnet-5"), "claude-sonnet-5"),
+                               (OLD_K3.replace("model: kimi-k3\n", ""), "none, the session model")):
+            self.put(".kiro/agents/lean-reviewer-k3.md", changed)
+            p = self.reinstall("--with-pstack")
+            self.assertEqual(read(self.agent("lean-reviewer-k3.md")), changed)
+            self.assertIn("Kept .kiro/agents/lean-reviewer-k3.md: its model (%s) differs from the one an older pack "
+                          "shipped (kimi-k3), so a person set it." % model, p.stdout)
+            self.assertIn("The pack no longer ships this card", p.stdout)
+            self.assertNotIn("Removed .kiro/agents/lean-reviewer-k3.md", p.stdout)
+
+
+class ShippedModels(unittest.TestCase):
+    def test_the_kit_and_the_pack_name_no_third_party_model(self):
+        scanned = 0
+        for top in ("kit", "kit-pstack"):
+            for d, dirs, fs in os.walk(os.path.join(REPO, top)):
+                dirs[:] = [n for n in dirs if n != "__pycache__"]
+                for fn in fs:
+                    path = os.path.join(d, fn)
+                    m = THIRD_PARTY_MODEL.search(read(path))
+                    self.assertIsNone(m, (path, m and m.group(0)))
+                    scanned += 1
+        self.assertGreater(scanned, 50)
+        agents = os.path.join(PACK, ".kiro", "agents")
+        models = {fn: frontmatter(read(os.path.join(agents, fn))).get("model") for fn in os.listdir(agents)}
+        self.assertEqual(models, {"lean-reviewer-opus.md": "claude-opus-5.5", "lean-reviewer-second.md": None,
+                                  "lean-worker.md": None})
 
 
 class PackContent(Base):
@@ -452,12 +505,12 @@ class PackContent(Base):
     flags = ["--with-pstack"]
 
     def test_reviewers_are_read_only_by_construction(self):
-        for name, model in (("lean-reviewer-opus", "claude-opus-5.5"), ("lean-reviewer-k3", "kimi-k3")):
+        for name, model in (("lean-reviewer-opus", "claude-opus-5.5"), ("lean-reviewer-second", None)):
             text = self.read(".kiro/agents/%s.md" % name)
             fm = frontmatter(text)
             self.assertEqual(fm["name"], name)
             self.assertEqual(fm["tools"], '["read"]', name)
-            self.assertEqual(fm["model"], model, name)
+            self.assertEqual(fm.get("model"), model, name)
             self.assertIn("no shell", text)
             self.assertNotIn("Use the shell", text)
         worker = frontmatter(self.read(".kiro/agents/lean-worker.md"))
@@ -546,7 +599,8 @@ class PackContent(Base):
         self.assertIn("When a reviewer names a command or test that would confirm a finding, run it yourself", text)
         self.assertIn("When a reviewer names a command that would confirm a finding, run it yourself.",
                       self.read(".kiro/skills/pstack-swarm/SKILL.md"))
-        self.assertIn("name the command in your reply for the lead to run", self.read(".kiro/agents/lean-reviewer-k3.md"))
+        self.assertIn("name the command in your reply for the lead to run",
+                      self.read(".kiro/agents/lean-reviewer-second.md"))
         self.assertIn("with the same question and the diff", self.read(".kiro/skills/pstack-blast-radius/SKILL.md"))
 
     def test_the_brief_is_written_once_and_each_subagent_gets_a_short_prompt_naming_it(self):
@@ -564,16 +618,17 @@ class PackContent(Base):
         swarm = self.read(".kiro/skills/pstack-swarm/SKILL.md")
         self.assertIn("Write the shared brief once to a file, `%s`" % SWARM_BRIEF, swarm)
         self.assertIn("each with a short prompt: the brief's path plus that worker's own slice or race arm", swarm)
-        for name in ("lean-reviewer-opus", "lean-reviewer-k3", "lean-worker"):
+        for name in ("lean-reviewer-opus", "lean-reviewer-second", "lean-worker"):
             agent = self.read(".kiro/agents/%s.md" % name)
             self.assertIn("When your prompt names a brief file, read that file first and follow it.", agent, name)
-        for name in ("lean-reviewer-opus", "lean-reviewer-k3"):  # models and read-only stay as they were
+        for name in ("lean-reviewer-opus", "lean-reviewer-second"):  # read-only, and the brief file rule
             self.assertIn("with a short prompt that names a brief file holding the diff",
                           frontmatter(self.read(".kiro/agents/%s.md" % name))["description"], name)
 
     def test_steering_says_read_only_and_stays_short(self):
         text = self.read(".kiro/steering/aidlc-lean-pstack.md")
-        self.assertIn("`lean-reviewer-opus`, `lean-reviewer-k3` (read-only, no shell: put the diff in their brief).", text)
+        self.assertIn("`lean-reviewer-opus`, `lean-reviewer-second` (read-only, no shell: put the diff in their brief).",
+                      text)
         self.assertLess(len(text.split()), 150)  # always loaded, so it stays about one page
 
 

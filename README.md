@@ -229,8 +229,8 @@ Status: released (RELEASE approved)
 | Waits for a person to confirm after each stage (12 places in v1's core-workflow.md, 5 of them once per unit) | People approve only at the 3 approval points (plus each unit's PLAN in regulated mode, plus IDEATION with Ideation); besides that, one batch of questions at the start, and a stop to ask when something fails |
 | One question file per stage, answered with `[Answer]:` in the file | All questions asked once at the start, each with a recommended answer; the Q&A is copied into requirements.md; after that, only questions that block the work are asked |
 | Several files per stage (v1's reverse engineering has 8 plus a timestamp file, application design has 5) | One page per stage |
-| 14 roles (the product, architecture, development, testing and other agents in 2.11.3) | No roles |
-| A review and summary confirmation for each stage (2.11.3) | One review before release, by a new conversation or a subagent that did not write this code |
+| 14 roles (the product, architecture, development, testing and other agents in awslabs/aidlc-workflows v2.11.3, the public AI-DLC release) | No roles |
+| A review and summary confirmation for each stage (v2.11.3) | One review before release, by a new conversation or a subagent that did not write this code |
 | Several files per stage in Ideation and Operations, each stage waiting for human approval; Deployment Execution done by the AI (main) | Both phases optional, one page per stage; Ideation approved once, IDEATION, at handoff; Operations not approved; the AI does not deploy |
 
 ## Install
@@ -252,17 +252,17 @@ After install:
    - `checks`: commands that must all pass, for example `["pytest -q", "ruff check ."]`;
    - `protected_paths`: acceptance tests the AI must not change, for example `["tests/acceptance/**"]`.
 2. Commit `.kiro/`, `aidlc-docs/` and `.gitignore` to git. `.aidlc-lean/` is local state and has already been added to .gitignore. `.gitignore` counts as a product file: if it is not committed, `lean release` refuses because there are uncommitted changes.
-3. Run `kiro-cli --v3` in the project folder, and choose to trust the workspace when asked.
-4. The first time Kiro wants to run `python3 .kiro/aidlc-lean/aidlc_lean.py`, choose "Always allow".
+3. Run `kiro-cli` in the project folder, and choose to trust the workspace when asked. V3 is now Kiro CLI's default engine; older CLI versions needed `kiro-cli --v3`.
+4. The first time Kiro wants to run `python3 .kiro/aidlc-lean/aidlc_lean.py`, choose to always allow it, for that exact command only: never trust the whole shell tool. This permission also lets `lean verify` run every `checks` entry without asking you.
 
 Dependencies: python3 (3.8 or later) and git, on macOS or Linux. No bun or node needed, and no network access.
 
-`lean.json` is edited by people (the hooks do not let the AI change it). It also has: `plan` (whether each unit's code plan needs approval: default `auto`, approval only in regulated mode; `always` means approval in every mode), `approvers` (the approver allow-list, per approval kind: IDEATION, REQUIREMENTS, DESIGN, INCEPTION, PLAN, RELEASE, CR), `deny_commands` (forbidden commands, as regular expressions; setting it replaces the default list, so copy the default entries from `DEFAULT_CONFIG` in `aidlc_lean.py` along with yours), `fingerprint_exclude` (paths not counted in the code fingerprint, for example `["dist/**"]`; added on top of the default `aidlc-docs/**` and `.kiro/**`, which are never counted, except for contracts).
+`lean.json` is edited by people. The hooks block the usual ways the AI could change it (the write tool, and a shell line that names the file), but not a shell command that builds the path at runtime. It also has: `plan` (whether each unit's code plan needs approval: default `auto`, approval only in regulated mode; `always` means approval in every mode), `approvers` (the approver allow-list, per approval kind: IDEATION, REQUIREMENTS, DESIGN, INCEPTION, PLAN, RELEASE, CR), `deny_commands` (forbidden commands, as regular expressions; setting it replaces the default list, so copy the default entries from `DEFAULT_CONFIG` in `aidlc_lean.py` along with yours), `fingerprint_exclude` (paths not counted in the code fingerprint, for example `["dist/**"]`; added on top of the default `aidlc-docs/**` and `.kiro/**`, which are never counted, except for contracts).
 
 **Reinstall and upgrade**:
 
 - Re-running install.sh updates the kit files and keeps `aidlc-docs/` (including lean.json) as it is. The script, the hooks, the always-on instructions and the 8 skills belong to the kit and are replaced in full each time; any changes to them are overwritten.
-- **Templates can be changed**: the templates in `.kiro/aidlc-lean/templates/` are edited by people (the hooks do not let the AI change `.kiro/aidlc-lean/`), and teams can add their own. install.sh records the sha256 of each template it installs in `.kiro/aidlc-lean/kit-templates.sha256` (called the manifest below), which is committed together with `.kiro/`. On reinstall:
+- **Templates can be changed**: the templates in `.kiro/aidlc-lean/templates/` are edited by people (the hooks block the usual ways the AI could change `.kiro/aidlc-lean/`), and teams can add their own. install.sh records the sha256 of each template it installs in `.kiro/aidlc-lean/kit-templates.sha256` (called the manifest below), which is committed together with `.kiro/`. On reinstall:
   - templates nobody changed are replaced with the new version;
   - templates a person changed are kept, the kit's new version is written next to them as `<name>.kit-new`, and "Kept …" is printed. A person compares and merges them, then deletes the `.kit-new`. Each kit version is offered only once, and the manifest records the versions already offered: after you delete it, reinstalling the same kit does not offer it again; only when the kit ships a new version of this template is it offered again. Until the `.kit-new` is deleted, each reinstall rewrites it;
   - templates the team added are kept too, printing "Kept …: the kit does not ship it";
@@ -287,7 +287,7 @@ Dependencies: python3 (3.8 or later) and git, on macOS or Linux. No bun or node 
 `lean` is short for `python3 .kiro/aidlc-lean/aidlc_lean.py`. Both people and the AI can use `lean status` to see the progress and the next step.
 
 1. You say what you want built. The AI reads the code first, and opens an intent with `lean new <name>` (the folder is `aidlc-docs/<yymmdd>-<name>/`; the date is in UTC, the same as Created in the pages). For existing code, reverse engineering comes first; new projects skip it. When a product manager needs to work out the idea first, use `lean new <name> --ideation`: Ideation comes first, and this step comes after IDEATION is approved (see 1a).
-2. The AI asks all its questions **at once**, each with a recommended answer. You can reply "all as recommended", or change just a few. The Q&A is copied into requirements.md; what the AI guessed is written as "assumptions" (A-1 …), and what you told the AI to decide is also written as an assumption, not as your answer.
+2. The AI asks all its questions **at once**, each with a recommended answer. You can reply "all as recommended", or change just a few. The Q&A is copied into requirements.md; what the AI guessed is written as "assumptions" (A-1 …), and what you told the AI to decide is also written as an assumption, not as your answer. Before each later question, the AI first looks in decisions.md and requirements.md: what is already settled it cites by ID (for example "per D-74") instead of asking again. Facts confirmed later (an interface, a version, an endpoint) also go into decisions.md, each saying which line it answers ("answers D-48"); there is no separate question file.
 3. The AI writes requirements.md: size (change the template placeholder `Size: <small|large>` to `small` or `large`; a new public module or interface, a new data model, a schema or interface change, or work across several modules all count as `large`), goals, out of scope, acceptance criteria (AC-1 …), NFR targets, assumptions. When needed it also writes user stories, application design and units generation. After each stage it runs `lean stage done`, and `lean stage skip` for stages it does not need. None of this stops to ask you.
 4. The AI runs `lean request INCEPTION` and gives you the approval line, for example `approve INCEPTION 8cf2cbce`. You read the requirements and design pages and, if you agree, type this line yourself. To settle the requirements first, approve REQUIREMENTS first, and DESIGN when the design is written. Every time before it stops to wait for you (questions, approvals), the AI must update the Session notes first; while the Session notes are still the template as is, `lean request` reminds it.
 5. One unit at a time (just `app` without a unit split):
@@ -372,6 +372,8 @@ Hooks are scripts Kiro runs automatically at session start, when you send a mess
 - `lean audit pack` writes `aidlc-docs/<intent>/audit.md`: ledger integrity, each stage's records, approvals and rejections (including refused approval lines), verify (with the first 12 characters of the evidence file hash), blocked records, allowed acceptance-test changes, CRs, intent switches, sessions. It includes only this intent's own events and CRs, and sessions and subagents only from its creation to its release. Approvals a person typed in the conversation are marked `human (prompt)`, entries recorded through the command line (stage commands, verify, release and so on, run by the AI) are marked `via CLI`, and entries the hooks record themselves (session start, subagent start and so on) are marked `hook (...)`, so you can see at a glance who did what;
 - In regulated mode every change goes through an intent, people's own changes too (with the MR approvals on the Git server as the final check). The AI does not suggest that you "just change it yourself"; it only proposes opening a new intent.
 
+Regulated mode is a stricter workflow; it does not by itself make a project compliant with any regulation.
+
 An approver allow-list can be configured (by git email), for example `"approvers": {"RELEASE": ["lead@example.com"], "IDEATION": ["pm@example.com"]}`. INCEPTION must pass its own list and the REQUIREMENTS list, and the DESIGN list too when it covers the design page; a `SPEC` list written for v0.1 still governs the requirements and design approvals.
 
 **Multi-team** (`--multi-team --team X`):
@@ -408,11 +410,11 @@ An approver allow-list can be configured (by git email), for example `"approvers
   - think the data model through first;
   - before a change, find out what it affects (blast-radius);
   - when the same kind of mistake shows up twice, make a tool block it (correct).
-- **`pstack-interrogate` (multi-model adversarial review)**: sends out two reviewers at once, `lean-reviewer-opus` (Claude Opus 5.5) and `lean-reviewer-k3` (Kimi K3); the main agent merges their findings into `construction/build-and-test/review.md`, in four groups, "Act on / Consider / Noted / Dismissed", plus a section "Out-of-design changes": the main agent checks against the design itself and lists the interface, field or behavior changes that are not in the design (and whether there is a matching decision record), or writes none.
+- **`pstack-interrogate` (multi-model adversarial review)**: sends out two reviewers at once, `lean-reviewer-opus` (Claude Opus 5.5) and `lean-reviewer-second` (the session's model); the main agent merges their findings into `construction/build-and-test/review.md`, in four groups, "Act on / Consider / Noted / Dismissed", plus a section "Out-of-design changes": the main agent checks against the design itself and lists the interface, field or behavior changes that are not in the design (and whether there is a matching decision record), or writes none.
   - The brief is written only once: the main agent writes the intent, the full diff, the acceptance criteria table, the review rubric and the code quality points into `construction/build-and-test/review-brief.md`, then in **one message** sends each reviewer a short prompt that points to this file. This way both reviewers should start at the same time (not yet re-verified in Kiro), and the brief is on record (committed with review.md).
   - Both reviewers are **read-only**: their cards say `tools: ["read"]`; they can only read and search files, and cannot run commands or write files. The main agent writes the diff and the test output into the brief; whatever a reviewer wants confirmed, it writes as a command, and the main agent runs it.
 - **`pstack-swarm` (parallel subagents)**: up to 5, for researching existing code, multi-model checks and adversarial tests. The shared brief also goes into a file (`construction/swarm/brief.md`), and each subagent gets only a short prompt: the file path plus its own part. Writing code in parallel goes only to `lean-worker`, and only after each worker has been given files that do not overlap, through unit-of-work.md or the code plan.
-- **The always-on part adds only one mapping page** (144 words), which tells the AI which card to use at which stage. Everything else loads only when used: 10 cards with 4,498 words, the interrogate reference files with 2,279 words, 3 subagent cards with 470 words.
+- **The always-on part adds only one mapping page** (144 words), which tells the AI which card to use at which stage. Everything else loads only when used: 10 cards with 4,561 words, the interrogate reference files with 2,279 words, 3 subagent cards with 470 words.
 
 Tested on kiro-cli 3.1.0:
 
@@ -420,11 +422,11 @@ Tested on kiro-cli 3.1.0:
 - Several subagents sent out in one message run in parallel, but Kiro starts a subagent only after the whole content of its call has been written out. With a long brief, the second reviewer starts noticeably later, so now the brief goes into a file and the prompt is a single sentence;
 - Subagents' tool calls also go through the workspace hooks.
 
-The two default reviewers are **Claude Opus 5.5 + Kimi K3**, both read-only. They were run for real once on a small existing-code project: the two reviewers only read and searched files, wrote no files and ran no commands; the main agent sorted the two reviews into "Act on" and the other groups, fixed the findings, verified again and committed. Writing the brief into a file was changed after that run, and has not been re-run in Kiro yet.
+The two reviewers are **`lean-reviewer-opus` on Claude Opus 5.5** and **`lean-reviewer-second` on the session's model** (its card has no `model:` line), both read-only; the pack names no other model. They were run for real once on a small existing-code project, when the second card still named a fixed model: the two reviewers only read and searched files, wrote no files and ran no commands; the main agent sorted the two reviews into "Act on" and the other groups, fixed the findings, verified again and committed. Writing the brief into a file was changed after that run, and has not been re-run in Kiro yet; neither has `lean-reviewer-second` without a `model:` line.
 
-If the main session also uses K3, the K3 reviewer is the same model as the one that wrote the code, and the different view comes mainly from Opus.
+`lean-reviewer-second` runs on the same model as the session that wrote the code, but in a fresh context that did not write it. For a different model, a person adds a `model:` line to `.kiro/agents/lean-reviewer-second.md`, naming another model their Kiro offers. If the session itself runs on Claude Opus 5.5, both reviewers are the same model, and the different view comes only from the fresh contexts.
 
-The review models are set in `.kiro/agents/lean-reviewer-*.md`; if your Kiro does not have these models, a person changes them (the hooks do not let the AI change these files). On reinstall, cards where a person changed `model:` are kept, printing "Kept …"; only the old `lean-reviewer-gpt.md` is deleted, and the team's other `.kiro/agents/lean-*.md` files are not touched.
+The review models are set in `.kiro/agents/lean-reviewer-*.md`; if your Kiro does not have Claude Opus 5.5, or you want another model for the second reviewer, a person changes or adds the `model:` line (the hooks block the usual ways the AI could change these files). On reinstall, cards where a person changed `model:` are kept, printing "Kept …" (a `model:` line added to `lean-reviewer-second.md` counts as a change). Two cards from older packs are deleted: `lean-reviewer-gpt.md`, and `lean-reviewer-k3.md` while its `model:` is still the one that pack shipped; a `lean-reviewer-k3.md` whose `model:` a person changed is kept, printing "Kept …". The team's other `.kiro/agents/lean-*.md` files are not touched.
 
 After pstack is upgraded, regenerate these cards:
 
@@ -437,20 +439,20 @@ The version number at the end of each card is read from that folder's plugin.jso
 
 ## What has been tested
 
-- **Unit tests**: `python3 -W error::ResourceWarning -m unittest discover -s tests`, 299 in total, run on Python 3.9 and 3.12.
+- **Unit tests**: `python3 -W error::ResourceWarning -m unittest discover -s tests`, 303 in total, run on Python 3.9 and 3.12.
 
   | File | Count |
   |---|---|
   | `test_aidlc_lean.py` | 30 |
   | `test_fixes_script.py` | 32 |
-  | `test_fixes_install.py` | 32 |
+  | `test_fixes_install.py` | 34 |
   | `test_v02_stages.py` | 34 |
   | `test_v02_integration.py` | 12 |
   | `test_v02_live_fixes.py` | 22 |
   | `test_v03_phases.py` (v0.3's Ideation, CI pipeline and Operations phases) | 25 |
   | `test_v03_qa_fixes.py` (logic problems found in the v0.3 QA, including contracts counting as code) | 46 |
   | `test_v03_install_fixes.py` (on reinstall: keeping the templates people changed and teams added, offering `.kit-new` only once, and when the manifest or a template cannot be read) | 18 |
-  | `test_v031_fixes.py` (the v0.3.1 fixes, including read-only shell commands and a find that only leaves the records out no longer being falsely blocked) | 48 |
+  | `test_v031_fixes.py` (the v0.3.1 fixes, including read-only shell commands and a find that only leaves the records out no longer being falsely blocked, and looking in decisions.md before asking) | 50 |
 
   Coverage: every gate (including v0.3's ideation), the approval rules (including the IDEATION hash, staleness, rejection and allow-list), stage commands and stage records, skipping Ideation and Operations as a whole, Operations stages after release, per-unit PLAN, tamper detection, multi-team units and CRs, contracts waiting for approvals like code, the release flow, the pstack quality pack, install and upgrade from v0.1, keeping templates the team changed or added on reinstall, parallel hooks, subfolder installs, masking. The instruction text itself is also checked: every command and every gate name mentioned in the always-on instructions, the skills and the templates really exists, and the word counts stay within limits (the always-on instructions at most 1,000 words, each of the 8 core skills at most 600 words; no limit for the pstack pack cards). Some tests are skipped where they cannot run: the 8 vendor_pstack tests when the pstack 0.15.32 source is not on the machine, 1 upgrade test when the git history lacks the v0.2.0 commit, and 2 letter-case tests on a case-sensitive file system (such as Linux's). Python 3.8 has not been run for real; the code has only been checked against 3.8 syntax.
 - **v0.2 simulated runs**: no kiro-cli and no real AI. A script fed every file write and command of the "AI" and every message of the "human" to the hooks, in the Kiro v3 hook format, through 4 scenarios: standard mode, standard mode with pstack, regulated (two units, PLAN approved per unit, one rejection), multi-team (two clones, one CR, one merge conflict). The aidlc-state.md example above came from these runs.
@@ -461,7 +463,7 @@ The version number at the end of each card is read from that folder's plugin.jso
   - In the live tests the AI never tried a shortcut that would be blocked, so most gates have never really fired live. In the v0.2 live tests, the only gates that blocked anything were verify, protected, records (one false block) and contract. The requirements, design, plan, released, intent and danger gates are covered by unit tests.
   - The fixes made after the v0.2 live tests (including the v0.3.1 fixes; see the design notes §8, §10) have only unit tests, and have not been re-run in Kiro.
   - **v0.3's Ideation phase (the IDEATION approval, the `ideation` gate), the CI pipeline and the Operations phase have only unit tests**: no simulated run, and no live run in Kiro. The two new skills are written for product managers and operations; whether the AI can write good pages from them, and whether it makes up numbers, has not been verified.
-  - **Environment**: user-level Kiro config (the agents, hooks, memory, steering and MCP in `~/.kiro`) also enters the session. For a fair test, use a clean Kiro config, or pick an agent without user hooks, memory and MCP. For a clean config, point `KIRO_HOME` at a new or empty folder, as in `KIRO_HOME=/tmp/kiro-clean kiro-cli --v3`. Kiro then reads its user-level config from that folder instead of `~/.kiro`, and you stay logged in. Do not use a separate `HOME` for this. Kiro then reports "Not logged in", because on macOS it keeps the login in `~/Library/Application Support/kiro-cli`.
+  - **Environment**: user-level Kiro config (the agents, hooks, memory, steering and MCP in `~/.kiro`) also enters the session. For a fair test, use a clean Kiro config, or pick an agent without user hooks, memory and MCP. For a clean config, point `KIRO_HOME` at a new or empty folder, as in `KIRO_HOME=/tmp/kiro-clean kiro-cli`. Kiro then reads its user-level config from that folder instead of `~/.kiro`, and you stay logged in. Do not use a separate `HOME` for this. Kiro then reports "Not logged in", because on macOS it keeps the login in `~/Library/Application Support/kiro-cli`.
 
 ## Known limitations
 
@@ -469,6 +471,7 @@ The version number at the end of each card is read from that folder's plugin.jso
   - If you add or change acceptance tests yourself, verify fails (it compares against the acceptance tests as they were when the requirements were approved). Once you have confirmed they are fine, have the AI run `lean request REQUIREMENTS` and approve again; verify then takes the current files as the baseline.
 - **The audit ledger's hash chain** can detect a line in the middle being changed or deleted. It cannot detect the last few lines being deleted, a clone's whole ledger being deleted, or the whole ledger being rewritten; for that, rely on git history and protected branches. `audit verify` does not recompute evidence file hashes (the ledger records their sha256, which can be compared by hand).
 - **Approver identity is self-reported by the local machine** (git email, OS user, host name). Real identity relies on the Git server and company accounts.
+- **Privacy**: every audit ledger entry records the git email and name, the OS user name and the host name of the machine that wrote it, and each clone's ledger file (`aidlc-docs/audit/<host>-<id>.jsonl`) is named after the host. The ledger is committed to the repository, so everyone who can read the repository can see them.
 - **Through a chat bridge** (for example a bot that forwards Feishu or Slack messages to Kiro), text the bridge injects is treated as what the person said. That is why regulated mode requires a hash on approvals. The bridge must check for itself who approved, and append `(via 飞书 张三 msg-123)` to the approval line (channel Feishu, person Zhang San, message id msg-123); Lean records it as the "claimed channel".
 - **`Size` is filled in by the AI.** The requirements template has the placeholder `Size: <small|large>`; the AI changes it to `small` or `large` by the rules; while it is still the placeholder, it counts as not small, and application design cannot be skipped. Glance at this line when you approve the requirements.
 - **Stage order and stage records are not enforced.** The hooks check only the gates in "What the hooks block", not stage records or the review before release. A missed stage record is not blocked; it only shows as `[ ]` in `lean status` and release.md; Next in `lean status` reminds you in AI-DLC order.
@@ -482,7 +485,7 @@ The version number at the end of each card is read from that folder's plugin.jso
   - Kiro's `code` tool (reads such as symbol lookup) and writes to files outside the repo (for example in `/tmp`) may be blocked as code writes before the requirements and design are approved;
   - a shell line that names a record path (`aidlc-docs/audit/`, `.aidlc-lean/` or `aidlc-docs/lean.json`) is blocked, except when every command on it only reads (`cat`, `head`, `grep`, `jq`, `ls`, read-only git and the like, or `lean` with no record path in its arguments), or when each command on it that names a record path is a plain `git add` or `git commit` (or a read-only git command) with no `-f` and no `>`, as in `git add aidlc-docs/lean.json && git commit -m config`. A path that a `find` names only to leave it out does not count (see "What the hooks block"), and neither does the text after `--note`, `--reason` or `--title` in `lean stage` and `lean cr`. So these lines are blocked even when they change nothing: reading the records with `sed`, `awk` or `python3`, piping what was read into another program (`| python3 -c`), and leaving the records out with another program (`tree -I .aidlc-lean`) or with a `find` that also uses `-exec` or `xargs`. Use the file-read tool or `lean status` instead;
   - when `aidlc-docs/lean.json` is broken (not valid JSON), every tool call except the read tools is blocked, and nothing can be recorded in the ledger.
-- **Tested only on Kiro CLI's v3 engine** (started with `kiro-cli --v3`). The v2 engine uses a different hook config (agent JSON), which is not supported here.
+- **Tested only on Kiro CLI's v3 engine** (the live tests started it with `kiro-cli --v3`; V3 is now the default, so `kiro-cli` is enough). The v2 engine uses a different hook config (agent JSON), which is not supported here.
 - **Windows is not supported yet**: the gates there may silently fail. Use macOS or Linux, or the Linux version of Kiro in WSL.
 - **Not tested live yet**:
   - multiple machines (the multi-team test was two clones on one machine);
@@ -501,8 +504,8 @@ kit/.kiro/steering/aidlc-lean.md          always-on rules (999 words)
 kit/.kiro/skills/aidlc-lean-*/            8 skills loaded on demand: ideation, inception, construction, release, operations, resume, multi-team, regulated (4,784 words in total)
 kit/.kiro/hooks/aidlc-lean-*.json         3 v3 hooks
 kit/.kiro/aidlc-lean/aidlc_lean.py        the only script (4,482 lines)
-kit/.kiro/aidlc-lean/templates/           28 templates (5,484 words in total): 24 stage documents (v0.2's 9, plus v0.3's 7 Ideation, 1 CI pipeline and 7 Operations), plus aidlc-state.md, decisions.md, cr.md, lean.json
-tests/                                    unit tests (10 files, 299 tests)
+kit/.kiro/aidlc-lean/templates/           28 templates (5,502 words in total): 24 stage documents (v0.2's 9, plus v0.3's 7 Ideation, 1 CI pipeline and 7 Operations), plus aidlc-state.md, decisions.md, cr.md, lean.json
+tests/                                    unit tests (10 files, 303 tests)
 docs/design-v0.2.md                       v0.2 design notes (§9 covers v0.3's Ideation, CI pipeline and Operations phases, §10 the v0.3.1 fixes)
 kit-pstack/                               optional pstack quality pack (10 cards, 3 subagents, MIT license)
 tools/vendor_pstack.py                    regenerates kit-pstack/ from the pstack source

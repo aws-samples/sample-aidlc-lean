@@ -578,12 +578,13 @@ class WithPstack(Base):
 
     def test_subagents(self):
         opus = self.read(".kiro/agents/lean-reviewer-opus.md")
-        k3 = self.read(".kiro/agents/lean-reviewer-k3.md")
+        second = self.read(".kiro/agents/lean-reviewer-second.md")
         worker = self.read(".kiro/agents/lean-worker.md")
         self.assertIn("model: claude-opus-5.5", opus)
-        self.assertIn("model: kimi-k3", k3)
+        self.assertNotIn("model:", second)  # the session's model; a person may add a model: line
         self.assertNotIn("model:", worker)
-        for text in (opus, k3):
+        self.assertFalse(self.exists(".kiro/agents/lean-reviewer-k3.md"))
+        for text in (opus, second):
             self.assertIn('tools: ["read"]\n', text)
             self.assertNotIn('"shell"', text)
             self.assertNotIn('"write"', text)
@@ -594,8 +595,8 @@ class WithPstack(Base):
             r = self.write(p)
             self.assertEqual(r.returncode, 2, p)
             self.assertIn("blocked (records)", r.stderr)
-        self.assertEqual(self.bash("sed -i '' s/opus/haiku/ .kiro/agents/lean-reviewer-k3.md").returncode, 2)
-        self.assertEqual(self.bash("cat .kiro/agents/lean-reviewer-k3.md").returncode, 0)
+        self.assertEqual(self.bash("sed -i '' s/opus/haiku/ .kiro/agents/lean-reviewer-second.md").returncode, 2)
+        self.assertEqual(self.bash("cat .kiro/agents/lean-reviewer-second.md").returncode, 0)
         self.assertFalse(self.exists(".kiro/agents/lean-reviewer-gpt.md"))
 
 

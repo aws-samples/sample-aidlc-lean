@@ -229,8 +229,8 @@ Status: released (RELEASE approved)
 | 每个阶段做完都等人确认（v1 的 core-workflow.md 里有 12 处，其中 5 处每个单元都要各过一遍） | 人只在 3 个审批点批（受监管模式加每个单元的 PLAN，用了构想加 IDEATION）；另外开头回答一批问题，失败时停下来问 |
 | 每个阶段一份问题文件，在文件里填 `[Answer]:` | 开头把问题一次问完，每题带推荐答案；问答抄进 requirements.md；之后只问卡住的问题 |
 | 一个阶段好几份文件（v1 的逆向工程 8 份加一个时间戳文件，应用设计 5 份） | 每个阶段一页 |
-| 14 个角色（2.11.3 的产品、架构、开发、测试等智能体） | 没有角色 |
-| 每个阶段的评审和总结确认（2.11.3） | 发布前评审一次，由新对话或没写这份代码的子代理来做 |
+| 14 个角色（AI-DLC 公开发布的 awslabs/aidlc-workflows v2.11.3 里的产品、架构、开发、测试等智能体） | 没有角色 |
+| 每个阶段的评审和总结确认（v2.11.3） | 发布前评审一次，由新对话或没写这份代码的子代理来做 |
 | 构想、运维每个阶段好几份文件，每个阶段等人批；部署执行由 AI 来做（main） | 两段都可选，每个阶段一页；构想只在交接时批一次 IDEATION，运维不批；AI 不部署 |
 
 ## 安装
@@ -252,17 +252,17 @@ Status: released (RELEASE approved)
    - `checks`：必须全部通过的命令，比如 `["pytest -q", "ruff check ."]`；
    - `protected_paths`：AI 不能改的验收测试，比如 `["tests/acceptance/**"]`。
 2. 把 `.kiro/`、`aidlc-docs/` 和 `.gitignore` 提交进 git。`.aidlc-lean/` 是本机状态，已经自动加进 .gitignore。`.gitignore` 算产品文件：不提交的话，`lean release` 会因为有未提交的改动而拒绝。
-3. 在项目目录里运行 `kiro-cli --v3`，问是否信任这个工作区时选信任。
-4. Kiro 第一次要运行 `python3 .kiro/aidlc-lean/aidlc_lean.py` 时，选"总是允许"。
+3. 在项目目录里运行 `kiro-cli`，问是否信任这个工作区时选信任。V3 现在是 Kiro CLI 的默认引擎；老版本的 CLI 要用 `kiro-cli --v3`。
+4. Kiro 第一次要运行 `python3 .kiro/aidlc-lean/aidlc_lean.py` 时，选择总是允许，但只允许这一条命令，不要信任整个 shell 工具。这个许可也让 `lean verify` 不再问你就跑 `checks` 里的每一条命令。
 
 依赖：python3（3.8 以上）和 git，macOS 或 Linux。不需要 bun、node，也不需要联网。
 
-`lean.json` 由人改（hook 不让 AI 改）。里面还有：`plan`（每个单元的代码计划要不要批：默认 `auto`，只有受监管模式要批；`always` 是所有模式都要批）、`approvers`（审批人白名单，按审批种类：IDEATION、REQUIREMENTS、DESIGN、INCEPTION、PLAN、RELEASE、CR）、`deny_commands`（禁止的命令，正则；写了就替换默认名单，所以要把 `aidlc_lean.py` 里 `DEFAULT_CONFIG` 的默认几条一起抄上）、`fingerprint_exclude`（不算进代码指纹的路径，比如 `["dist/**"]`；加在默认的 `aidlc-docs/**` 和 `.kiro/**` 之上，这两条总是不算，契约除外）。
+`lean.json` 由人改。hook 拦住了 AI 改它的常见办法（写文件工具，和写了这个文件名的 shell 命令），但拦不住在运行时才拼出路径的 shell 命令。里面还有：`plan`（每个单元的代码计划要不要批：默认 `auto`，只有受监管模式要批；`always` 是所有模式都要批）、`approvers`（审批人白名单，按审批种类：IDEATION、REQUIREMENTS、DESIGN、INCEPTION、PLAN、RELEASE、CR）、`deny_commands`（禁止的命令，正则；写了就替换默认名单，所以要把 `aidlc_lean.py` 里 `DEFAULT_CONFIG` 的默认几条一起抄上）、`fingerprint_exclude`（不算进代码指纹的路径，比如 `["dist/**"]`；加在默认的 `aidlc-docs/**` 和 `.kiro/**` 之上，这两条总是不算，契约除外）。
 
 **重装和升级**：
 
 - 重跑 install.sh 会更新 kit 文件，`aidlc-docs/`（包括 lean.json）原样保留。脚本、hook、常驻说明和 8 张技能卡是 kit 的，每次整份换新，改了也会被换掉。
-- **模板可以改**：`.kiro/aidlc-lean/templates/` 里的模板由人改（hook 不让 AI 改 `.kiro/aidlc-lean/`），也可以加团队自己的。install.sh 把它装进去的每个模板的 sha256 记在 `.kiro/aidlc-lean/kit-templates.sha256`（下面叫清单），和 `.kiro/` 一起提交。重装时：
+- **模板可以改**：`.kiro/aidlc-lean/templates/` 里的模板由人改（hook 拦住了 AI 改 `.kiro/aidlc-lean/` 的常见办法），也可以加团队自己的。install.sh 把它装进去的每个模板的 sha256 记在 `.kiro/aidlc-lean/kit-templates.sha256`（下面叫清单），和 `.kiro/` 一起提交。重装时：
   - 没改过的模板换成新版；
   - 人改过的留着，kit 的新版写在旁边的 `<名字>.kit-new`，并打出 "Kept …"。由人对比、合并，再删掉 `.kit-new`。同一个 kit 版本只给一次，清单里记着给过的版本：删掉以后，用同一个 kit 重装不再提；kit 出了这个模板的新版，才再给一次。`.kit-new` 没删之前，每次重装都会重写它；
   - 团队自己加的也留着，打出 "Kept …: the kit does not ship it"；
@@ -287,7 +287,7 @@ Status: released (RELEASE approved)
 `lean` 是 `python3 .kiro/aidlc-lean/aidlc_lean.py` 的简称。人和 AI 都能用 `lean status` 看进度和下一步。
 
 1. 你说要做什么。AI 先读代码，用 `lean new <名字>` 开一个 intent（目录是 `aidlc-docs/<yymmdd>-<名字>/`，日期按 UTC，和页面里的 Created 一样）。老代码先做逆向工程，新项目跳过。产品经理要先把想法理清楚的，用 `lean new <名字> --ideation`：先走构想，批了 IDEATION 再到这一步（见 1a）。
-2. AI 把问题**一次**问完，每题带推荐答案。你可以回"都按推荐"，或者只改几条。问答抄进 requirements.md；AI 猜的部分写成"假设"（A-1……），你让 AI 自己定的也写成假设，不算你的回答。
+2. AI 把问题**一次**问完，每题带推荐答案。你可以回"都按推荐"，或者只改几条。问答抄进 requirements.md；AI 猜的部分写成"假设"（A-1……），你让 AI 自己定的也写成假设，不算你的回答。之后 AI 每次提问前先查 decisions.md 和 requirements.md：已经定了的就引用编号（比如"按 D-74"），不再问。后来确认的事实（接口、版本、地址）也记进 decisions.md，写明它回答的是哪一条（"answers D-48"），不另开问题文件。
 3. AI 写 requirements.md：大小（把模板里占位的 `Size: <small|large>` 改成 `small` 或 `large`；新的公开模块或接口、新的数据模型、改 schema 或接口、跨好几个模块，都算 `large`）、目标、不做什么、验收标准（AC-1……）、非功能指标、假设。需要时再写用户故事、应用设计、拆分单元。每做完一个阶段跑 `lean stage done`，用不上的阶段跑 `lean stage skip`。这些都不停下来问你。
 4. AI 跑 `lean request INCEPTION`，把口令给你，比如 `approve INCEPTION 8cf2cbce`。你读需求和设计两页，同意就自己打这一行。想先定需求，就先批 REQUIREMENTS，设计写完再批 DESIGN。每次停下来等你之前（问问题、要审批），AI 都要先更新 Session notes；Session notes 还是模板原样时，`lean request` 会提醒它。
 5. 一个单元一个单元地做（没拆单元就只有 `app`）：
@@ -372,6 +372,8 @@ hook 是 Kiro 在会话开始、你发消息、AI 调用工具前自动跑的脚
 - `lean audit pack` 写 `aidlc-docs/<intent>/audit.md`：日志完整性、各阶段记录、审批和驳回（包括没被接受的口令）、verify（带证据文件哈希的前 12 位）、被拦记录、放行过的验收测试修改、CR、intent 切换、会话。只收这个 intent 自己的事件和 CR；会话和子代理只收它从创建到发布这段时间里的。人在对话里打的审批标成 `human (prompt)`，通过命令行记下的（AI 跑的阶段命令、verify、release 等）标成 `via CLI`，hook 自己记的（会话开始、子代理启动等）标成 `hook (...)`，一眼能分清谁做了什么；
 - 受监管模式下，所有改动都要走 intent，人自己的改动也一样（最后由 Git 服务器的 MR 审批把关）。AI 不会建议你"自己直接改一下"，只会提议开一个新 intent。
 
+受监管模式只是更严格的流程，它本身不会让项目符合任何法规。
+
 可以配置审批人白名单（按 git 邮箱），比如 `"approvers": {"RELEASE": ["lead@example.com"], "IDEATION": ["pm@example.com"]}`。INCEPTION 除了自己的名单，还要过 REQUIREMENTS 的名单，覆盖设计页时还要过 DESIGN 的名单；v0.1 写的 `SPEC` 名单仍然管需求和设计的审批。
 
 **多团队**（`--multi-team --team X`）：
@@ -408,11 +410,11 @@ hook 是 Kiro 在会话开始、你发消息、AI 调用工具前自动跑的脚
   - 先把数据模型想清楚；
   - 改之前查清会影响到哪（blast-radius）；
   - 同一类错误出现两次，就改成工具强制拦住（correct）。
-- **`pstack-interrogate`（多模型对抗评审）**：同时派 `lean-reviewer-opus`（Claude Opus 5.5）和 `lean-reviewer-k3`（Kimi K3）两个评审，主代理汇总进 `construction/build-and-test/review.md`，分成"必须改 / 可以考虑 / 记下 / 驳回"四类，另有一节"Out-of-design changes"：主代理自己对照设计，列出设计里没有的接口、字段或行为改动（有没有对应的决策记录），没有就写 none。
+- **`pstack-interrogate`（多模型对抗评审）**：同时派 `lean-reviewer-opus`（Claude Opus 5.5）和 `lean-reviewer-second`（会话的模型）两个评审，主代理汇总进 `construction/build-and-test/review.md`，分成"必须改 / 可以考虑 / 记下 / 驳回"四类，另有一节"Out-of-design changes"：主代理自己对照设计，列出设计里没有的接口、字段或行为改动（有没有对应的决策记录），没有就写 none。
   - 派单只写一次：主代理把意图、完整 diff、验收标准表、评审要点（rubric）和代码质量要点写进 `construction/build-and-test/review-brief.md`，再在**一条消息**里给两个评审各发一句短提示，指向这个文件。这样两个评审应该能同时开始（还没在 Kiro 里重跑验证），派单内容也留了记录（和 review.md 一起提交）。
   - 两个评审是**只读的**：卡片里写的是 `tools: ["read"]`，只能读和搜文件，不能跑命令，也不能写文件。主代理把 diff 和测试输出写进派单文件；评审要确认什么，就写出命令，由主代理去跑。
 - **`pstack-swarm`（并行子代理）**：最多 5 个，用于老代码调研、多模型检查、找茬测试。共用的派单同样写进一个文件（`construction/swarm/brief.md`），每个子代理只收一句短提示：文件路径加上它自己那一块。并行写代码只交给 `lean-worker`，而且要先用 unit-of-work.md 或代码计划给每个 worker 分好不重叠的文件。
-- **常驻部分只多一页对照说明**（144 词），告诉 AI 在哪个阶段用哪张卡。其余都是用到才加载：10 张卡 4,498 词，interrogate 的参考文件 2,279 词，3 张子代理卡 470 词。
+- **常驻部分只多一页对照说明**（144 词），告诉 AI 在哪个阶段用哪张卡。其余都是用到才加载：10 张卡 4,561 词，interrogate 的参考文件 2,279 词，3 张子代理卡 470 词。
 
 在 kiro-cli 3.1.0 上实测过：
 
@@ -420,11 +422,11 @@ hook 是 Kiro 在会话开始、你发消息、AI 调用工具前自动跑的脚
 - 一条消息里派出的多个子代理会并行跑，但 Kiro 要等一次调用的内容全部写出来，才启动那个子代理。派单很长时，第二个评审会明显晚开始，所以现在派单写进文件，提示只写一句；
 - 子代理的工具调用同样会经过工作区的 hook。
 
-默认的两个评审是 **Claude Opus 5.5 + Kimi K3**，都是只读的。在一个小的老代码项目上真跑过一次：两个评审只用了读文件和搜索，没写文件，也没跑命令；主代理把两份意见归成"必须改"等几类，修完、重新 verify 后提交。派单写进文件是这之后改的，还没在 Kiro 里重跑。
+两个评审是 **`lean-reviewer-opus`（Claude Opus 5.5）** 和 **`lean-reviewer-second`（会话的模型，卡里没有 `model:` 这一行）**，都是只读的；包里不指定别的模型。在一个小的老代码项目上真跑过一次，那时第二张卡还写着固定的模型：两个评审只用了读文件和搜索，没写文件，也没跑命令；主代理把两份意见归成"必须改"等几类，修完、重新 verify 后提交。派单写进文件是这之后改的，还没在 Kiro 里重跑；不带 `model:` 的 `lean-reviewer-second` 也还没在 Kiro 里跑过。
 
-如果主会话也用 K3，K3 评审和写代码的是同一个模型，主要靠 Opus 提供不同视角。
+`lean-reviewer-second` 和写代码的会话用同一个模型，但它是没写过这份代码的新上下文。想换一个模型，由人在 `.kiro/agents/lean-reviewer-second.md` 里加一行 `model:`，写上你的 Kiro 里有的别的模型。如果会话本身就用 Claude Opus 5.5，两个评审就是同一个模型，不同的视角只来自新的上下文。
 
-评审模型写在 `.kiro/agents/lean-reviewer-*.md` 里，你的 Kiro 里没有这些模型时由人来改（hook 不让 AI 改这些文件）。重装时，人改过 `model:` 的卡会保留，并打出 "Kept …"；只会删掉旧版的 `lean-reviewer-gpt.md`，团队自己的其他 `.kiro/agents/lean-*.md` 不动。
+评审模型写在 `.kiro/agents/lean-reviewer-*.md` 里；你的 Kiro 里没有 Claude Opus 5.5，或者想给第二个评审换个模型，由人来改或加 `model:` 这一行（hook 拦住了 AI 改这些文件的常见办法）。重装时，人改过 `model:` 的卡会保留，并打出 "Kept …"（给 `lean-reviewer-second.md` 加了 `model:` 也算改过）。老版本包里的两张卡会删掉：`lean-reviewer-gpt.md`，以及 `model:` 还是那个包原样的 `lean-reviewer-k3.md`；人改过 `model:` 的 `lean-reviewer-k3.md` 会保留，并打出 "Kept …"。团队自己的其他 `.kiro/agents/lean-*.md` 不动。
 
 pstack 升级后，重新生成这套卡：
 
@@ -437,20 +439,20 @@ python3 tools/vendor_pstack.py <pstack 目录>   # 或者指定一个 pstack 目
 
 ## 测过什么
 
-- **单元测试**：`python3 -W error::ResourceWarning -m unittest discover -s tests`，共 299 个，在 Python 3.9 和 3.12 上跑过。
+- **单元测试**：`python3 -W error::ResourceWarning -m unittest discover -s tests`，共 303 个，在 Python 3.9 和 3.12 上跑过。
 
   | 文件 | 个数 |
   |---|---|
   | `test_aidlc_lean.py` | 30 |
   | `test_fixes_script.py` | 32 |
-  | `test_fixes_install.py` | 32 |
+  | `test_fixes_install.py` | 34 |
   | `test_v02_stages.py` | 34 |
   | `test_v02_integration.py` | 12 |
   | `test_v02_live_fixes.py` | 22 |
   | `test_v03_phases.py`（v0.3 的构想、CI 流水线、运维段） | 25 |
   | `test_v03_qa_fixes.py`（v0.3 QA 找到的逻辑问题，包括契约算代码） | 46 |
   | `test_v03_install_fixes.py`（重装时留下人改过和团队加的模板，`.kit-new` 只给一次，清单或模板读不了时） | 18 |
-  | `test_v031_fixes.py`（v0.3.1 的修复，包括只读 shell 和只排除记录的 find 不再误拦） | 48 |
+  | `test_v031_fixes.py`（v0.3.1 的修复，包括只读 shell 和只排除记录的 find 不再误拦、提问前先查 decisions.md） | 50 |
 
   覆盖：每道关卡（包括 v0.3 的 ideation）、审批规则（包括 IDEATION 的哈希、过期、驳回、白名单）、阶段命令和阶段记录、整段跳过构想和运维、发布后的运维阶段、每个单元的 PLAN、篡改可检测、多团队的单元和 CR、契约和代码一样等审批、发布流程、pstack 质量包、安装和从 v0.1 升级、重装时留下团队改过和自己加的模板、并行 hook、子目录安装、打码。还查了说明文字本身：常驻说明、技能卡和模板里提到的每条命令、每个关卡名都真的存在，字数没超（常驻说明不超过 1,000 词，8 张核心技能卡每张不超过 600 词；pstack 包的卡不设上限）。有些测试在跑不了的地方会跳过：本机没有 pstack 0.15.32 源码时，8 个 vendor_pstack 测试；git 历史里没有 v0.2.0 那个提交时，1 个升级测试；在分大小写的文件系统上（比如 Linux），2 个大小写测试。Python 3.8 没有真跑过，只按 3.8 的语法检查过。
 - **v0.2 的模拟跑**：没开 kiro-cli，也没有真的 AI。脚本按 Kiro v3 hook 的格式，把"AI"的每次写文件、跑命令和"人"发的每条消息都喂给 hook，走完了 4 个场景：普通模式、普通模式加 pstack、受监管（两个单元、每个单元批 PLAN、有一次驳回）、多团队（两个 clone、一个 CR、一次合并冲突）。上面 aidlc-state.md 的例子就是这样跑出来的。
@@ -461,7 +463,7 @@ python3 tools/vendor_pstack.py <pstack 目录>   # 或者指定一个 pstack 目
   - 真机测试里 AI 从没试过走被拦的捷径，所以大部分关卡在真机上没真正触发过。v0.2 真机上被拦过的只有 verify、protected、records（一次误拦）和 contract。requirements、design、plan、released、intent、danger 这些关卡靠单元测试覆盖。
   - v0.2 真机测试之后的修复（包括 v0.3.1 的修复，见设计说明 §8、§10）只有单元测试，还没在 Kiro 里重跑。
   - **v0.3 的构想段（IDEATION 审批、`ideation` 关卡）、CI 流水线和运维段只有单元测试**，没做模拟跑，也没在 Kiro 里真跑过。两张新技能卡写给产品经理和运维用，AI 照着它们能不能把页面写好、会不会编数字，还没验证过。
-  - **环境**：用户级的 Kiro 配置（`~/.kiro` 里的 agent、hook、记忆、steering 和 MCP）也会进会话。要公平地测，请用干净的 Kiro 配置，或者指定一个不带用户 hook、记忆和 MCP 的 agent。要干净的配置，就把 `KIRO_HOME` 指到一个新的或空的目录，比如 `KIRO_HOME=/tmp/kiro-clean kiro-cli --v3`。这样 Kiro 从这个目录读用户级配置，不读 `~/.kiro`，登录照样有效。不要用单独的 `HOME`，那样 Kiro 会显示 "Not logged in"，因为 macOS 上登录信息在 `~/Library/Application Support/kiro-cli`。
+  - **环境**：用户级的 Kiro 配置（`~/.kiro` 里的 agent、hook、记忆、steering 和 MCP）也会进会话。要公平地测，请用干净的 Kiro 配置，或者指定一个不带用户 hook、记忆和 MCP 的 agent。要干净的配置，就把 `KIRO_HOME` 指到一个新的或空的目录，比如 `KIRO_HOME=/tmp/kiro-clean kiro-cli`。这样 Kiro 从这个目录读用户级配置，不读 `~/.kiro`，登录照样有效。不要用单独的 `HOME`，那样 Kiro 会显示 "Not logged in"，因为 macOS 上登录信息在 `~/Library/Application Support/kiro-cli`。
 
 ## 已知限制
 
@@ -469,6 +471,7 @@ python3 tools/vendor_pstack.py <pstack 目录>   # 或者指定一个 pstack 目
   - 你自己加或改了验收测试，verify 会判失败（它拿需求批准那一刻的验收测试作对照）。确认没问题后，让 AI 跑 `lean request REQUIREMENTS`，你再批一次，verify 就以现在的文件为准。
 - **审计日志的哈希链**能查出中间某一行被改或被删。删掉末尾几行、删掉某个 clone 的整份日志或者整份重写，它查不出来，要靠 git 历史和保护分支。`audit verify` 不重算证据文件的哈希（日志里记着它的 sha256，可以人工比对）。
 - **审批人身份是本机自报的**（git 邮箱、系统用户、主机名）。真正的身份要靠 Git 服务器和公司账号。
+- **隐私**：审计日志的每一条都记下写它的那台机器上的 git 邮箱和名字、系统用户名和主机名，每个 clone 的日志文件（`aidlc-docs/audit/<主机>-<编号>.jsonl`）也按主机名命名。日志会提交进仓库，能读这个仓库的人都看得到。
 - **经过聊天桥接时**（比如把飞书或 Slack 消息转给 Kiro 的机器人），桥接注入的文字会被当成人说的话。所以受监管模式要求审批带哈希。桥接方要自己核实是谁批的，并在审批行后面带上 `(via 飞书 张三 msg-123)`，Lean 会把它记成"声称的渠道"。
 - **`Size` 是 AI 填的。** 需求页模板里是占位的 `Size: <small|large>`，AI 按规则改成 `small` 或 `large`；还是占位时就当不是 small，应用设计不能跳。你批需求时看一眼这一行。
 - **阶段顺序和阶段记录不强制。** hook 只查"hook 会拦的事"里的关卡，不查阶段记录，也不查发布前的评审。漏记一个阶段不会被拦，只会在 `lean status` 和 release.md 里显示 `[ ]`；`lean status` 的"下一步"会按 AI-DLC 的顺序提醒。
@@ -482,7 +485,7 @@ python3 tools/vendor_pstack.py <pstack 目录>   # 或者指定一个 pstack 目
   - Kiro 的 `code` 工具（查符号这类读操作）和写到仓库外面的文件（比如 `/tmp` 里），在需求和设计批准前可能被当成写代码拦下；
   - 一行命令里只要写了记录的路径（`aidlc-docs/audit/`、`.aidlc-lean/`、`aidlc-docs/lean.json`）就会被拦，例外只有两种：每段命令都只是读（`cat`、`head`、`grep`、`jq`、`ls`、只看不改的 git 这类，或者参数里不写记录路径的 `lean` 本身）；或者写了记录路径的每段命令都是普通的 `git add`、`git commit`（或只看不改的 git 命令），不带 `-f`，也没有 `>`，比如 `git add aidlc-docs/lean.json && git commit -m config`。`find` 里只用来排除的路径不算（见"hook 会拦的事"），`lean stage`、`lean cr` 的 `--note`、`--reason`、`--title` 后面写的文字也不算。所以下面这些哪怕什么都不改也会被拦：用 `sed`、`awk`、`python3` 读记录，把读到的内容接给别的程序（`| python3 -c`），用别的程序排除记录（`tree -I .aidlc-lean`），或者排除记录的 `find` 还用了 `-exec` 或 `xargs`。改用读文件工具或 `lean status`；
   - `aidlc-docs/lean.json` 写坏了（不是合法 JSON）时，除了读文件这类工具，所有工具调用都会被拦，而且记不进日志。
-- **只在 Kiro CLI 的 v3 引擎上测过**（用 `kiro-cli --v3` 启动）。v2 引擎用的是另一套 hook 配置（agent JSON），这里没有适配。
+- **只在 Kiro CLI 的 v3 引擎上测过**（真机测试用 `kiro-cli --v3` 启动；V3 现在是默认引擎，直接 `kiro-cli` 就行）。v2 引擎用的是另一套 hook 配置（agent JSON），这里没有适配。
 - **Windows 还不支持**：那里的关卡可能悄悄失效。请用 macOS 或 Linux，或者在 WSL 里用 Linux 版的 Kiro。
 - **还没实测的**：
   - 多台机器（多团队测试是同一台机器上的两个 clone）；
@@ -501,8 +504,8 @@ kit/.kiro/steering/aidlc-lean.md          常驻规则（999 词）
 kit/.kiro/skills/aidlc-lean-*/            8 张按需加载的技能卡：ideation、inception、construction、release、operations、resume、multi-team、regulated（共 4,784 词）
 kit/.kiro/hooks/aidlc-lean-*.json         3 个 v3 hook
 kit/.kiro/aidlc-lean/aidlc_lean.py        唯一的脚本（4,482 行）
-kit/.kiro/aidlc-lean/templates/           28 个模板（共 5,484 词）：24 个阶段文档（v0.2 的 9 个，加 v0.3 构想 7 个、CI 流水线 1 个、运维 7 个），加 aidlc-state.md、decisions.md、cr.md、lean.json
-tests/                                    单元测试（10 个文件，299 个）
+kit/.kiro/aidlc-lean/templates/           28 个模板（共 5,502 词）：24 个阶段文档（v0.2 的 9 个，加 v0.3 构想 7 个、CI 流水线 1 个、运维 7 个），加 aidlc-state.md、decisions.md、cr.md、lean.json
+tests/                                    单元测试（10 个文件，303 个）
 docs/design-v0.2.md                       v0.2 的设计说明（§9 是 v0.3 的构想、CI 流水线和运维段，§10 是 v0.3.1 的修复）
 kit-pstack/                               可选的 pstack 质量包（10 张卡、3 个子代理、MIT 许可）
 tools/vendor_pstack.py                    从 pstack 源码重新生成 kit-pstack/

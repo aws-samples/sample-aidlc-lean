@@ -4021,7 +4021,7 @@ def cmd_verify(pj, args):
     for c in checks:
         t0 = time.time()
         try:  # output that is not UTF-8 (a GBK source line, raw bytes) is decoded with replacements, never fatal
-            p = subprocess.run(c, shell=True, cwd=pj.root, capture_output=True, text=True, errors="replace",  # nosec B602: checks are command lines a person writes in lean.json, like a Makefile; the AI cannot edit lean.json
+            p = subprocess.run(c, shell=True, cwd=pj.root, capture_output=True, text=True, errors="replace",  # nosec B602: checks are command lines a person writes in lean.json, like a Makefile; the hooks block the usual ways the AI edits lean.json (the write tool, a shell line naming it), not a shell command that builds the path at runtime
                                timeout=pj.cfg.get("check_timeout_sec", 1800))
             code, out = p.returncode, (p.stdout + p.stderr)
         except subprocess.TimeoutExpired as e:
@@ -4447,7 +4447,7 @@ def cmd_doctor(pj, args):
         if starts:
             last_start = starts[-1].get("ts")
         else:
-            problems.append("hooks have never run here: start `kiro-cli --v3` in this folder and trust the workspace")
+            problems.append("hooks have never run here: start `kiro-cli` in this folder (an older CLI: `kiro-cli --v3`) and trust the workspace")
         ok, _ = chain_check(pj)
         if not ok:
             problems.append("audit ledger is missing or its chain is broken (run `audit verify`)")

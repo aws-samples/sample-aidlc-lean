@@ -215,6 +215,9 @@ if MODE == "check":
         files_.append(os.path.join(".kiro", "steering", "aidlc-lean-pstack.md"))
         trees += [os.path.join(skills, n) for n in listing(os.path.join(pack, "skills")) if n.startswith("pstack-")]
         gone.append(os.path.join(".kiro", "agents", "lean-reviewer-gpt.md"))
+        retired = os.path.join(".kiro", "agents", "lean-reviewer-k3.md")
+        if os.path.isfile(retired) and model(retired) == "kimi-k3":  # else a person changed it, and it is kept
+            gone.append(retired)
         for n in files(os.path.join(pack, "agents")):
             dst = os.path.join(".kiro", "agents", n)
             if not os.path.isfile(dst) or model(dst) == model(os.path.join(pack, "agents", n)):  # else kept
@@ -349,7 +352,20 @@ if [ "$PSTACK" = 1 ]; then
   # Subagents: touch only the pack's own files. Other .kiro/agents/lean-*.md files belong to the team.
   if [ -f .kiro/agents/lean-reviewer-gpt.md ]; then
     rm -f .kiro/agents/lean-reviewer-gpt.md
-    echo "Removed .kiro/agents/lean-reviewer-gpt.md (from an older pack; lean-reviewer-k3.md replaces it)."
+    echo "Removed .kiro/agents/lean-reviewer-gpt.md (from an older pack; lean-reviewer-second.md replaces it)."
+  fi
+  # lean-reviewer-k3.md came with older packs (model: kimi-k3). As for the shipped cards below, its model line tells
+  # whether a person changed it: the pack's own copy is removed, a changed one is kept.
+  retired=.kiro/agents/lean-reviewer-k3.md
+  if [ -f "$retired" ]; then
+    mine="$(model_of "$retired")"
+    if [ "$mine" = kimi-k3 ]; then
+      rm -f "$retired"
+      echo "Removed $retired (from an older pack; lean-reviewer-second.md replaces it)."
+    else
+      echo "Kept $retired: its model (${mine:-none, the session model}) differs from the one an older pack shipped (kimi-k3), so a person set it."
+      echo "  The pack no longer ships this card; pstack-interrogate now dispatches lean-reviewer-opus and lean-reviewer-second. Delete your copy if you no longer use it."
+    fi
   fi
   for src in "$HERE/kit-pstack/.kiro/agents/"lean-*.md; do
     dst=".kiro/agents/$(basename "$src")"
@@ -365,7 +381,7 @@ if [ "$PSTACK" = 1 ]; then
       cp "$src" "$dst"
     fi
   done
-  echo "Installed the pstack quality pack (10 skills, 3 subagents: lean-worker, lean-reviewer-opus, lean-reviewer-k3)."
+  echo "Installed the pstack quality pack (10 skills, 3 subagents: lean-worker, lean-reviewer-opus, lean-reviewer-second)."
 fi
 # pstack-derived files must keep their MIT notice, also when a re-install leaves out --with-pstack.
 for p in .kiro/skills/pstack-* .kiro/steering/aidlc-lean-pstack.md; do
@@ -410,8 +426,8 @@ echo
 echo "Next:"
 echo "  1. Edit aidlc-docs/lean.json: set \"checks\" (e.g. [\"pytest -q\"]) and \"protected_paths\" (e.g. [\"tests/acceptance/**\"])."
 echo "  2. Commit .kiro/, aidlc-docs/ and .gitignore (not .aidlc-lean/, which is per clone and gitignored)."
-echo "  3. Start Kiro CLI in this folder: kiro-cli --v3   (trust the workspace when asked)."
-echo "  4. In Kiro, allow the command 'python3 .kiro/aidlc-lean/aidlc_lean.py' when it first asks."
+echo "  3. Start Kiro CLI in this folder: kiro-cli   (an older CLI: kiro-cli --v3; trust the workspace when asked)."
+echo "  4. When Kiro first asks, always allow the exact command 'python3 .kiro/aidlc-lean/aidlc_lean.py' only, never the whole shell tool. This also lets lean verify run every \"checks\" entry without asking."
 if [ "$PSTACK" = 1 ]; then
-  echo "  5. Reviewer models are set in .kiro/agents/lean-reviewer-*.md (model: ...); change them if your Kiro install has other models enabled. A re-install keeps a file whose model you changed."
+  echo "  5. Reviewer models are set in .kiro/agents/lean-reviewer-*.md: lean-reviewer-opus has model: claude-opus-5.5; lean-reviewer-second has no model: line, so it runs on the session's model. Add or change a model: line for another model your Kiro install has enabled. A re-install keeps a file whose model you changed."
 fi
