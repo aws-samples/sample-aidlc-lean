@@ -2,7 +2,7 @@
 
 English | [中文](README.zh-CN.md)
 
-A lightweight version of AI-DLC ([awslabs/aidlc-workflows](https://github.com/awslabs/aidlc-workflows)) for **Kiro CLI (v3 engine)**. Version 0.3.1 (fixes only; see the design notes §10).
+A lightweight version of AI-DLC ([awslabs/aidlc-workflows](https://github.com/awslabs/aidlc-workflows)) for **Kiro CLI (v3 engine)**. Version 0.3.2 (0.3.1 plus `lean use --none`, see "Commands"; 0.3.1 is fixes only, see the design notes §10).
 
 > **Disclaimer**: This is sample code, for demonstration and learning only. It is not ready for production use as is. Before you use it in production, review, test and harden it yourself against your organization's security and quality requirements. It is not the official AWS AI-DLC, and it is not an AWS-supported product.
 
@@ -34,7 +34,7 @@ It still works for **regulated, multi-team and multi-day** projects.
 Footprint:
 
 - **Always-on instructions per turn**: 999 words (144 more with the pstack pack).
-- **Code**: one Python script, 4,482 lines, standard library only.
+- **Code**: one Python script, 4,507 lines, standard library only.
 
 Design notes: [docs/design-v0.2.md](docs/design-v0.2.md).
 
@@ -302,12 +302,15 @@ Dependencies: python3 (3.8 or later) and git, on macOS or Linux. No bun or node 
 
 Small changes (a typo fix, one config value, a small fix in one file) need no intent; make them directly, also when the active intent is already released. Except in regulated mode.
 
+When a clone has never picked an intent and `aidlc-docs/` holds only one, that one is used automatically (for example, an intent on the main branch that is not released yet), and writing code waits for its approvals. To work in this clone without an intent, run `lean use --none`: writing code waits for no stage approval, and when checks are configured, a commit still needs a verify that passed. `lean use <intent>` or `lean new` ends it. Not available in regulated mode.
+
 ## Commands
 
 ```
 lean init [--regulated] [--multi-team] [--team NAME]  create aidlc-docs/ in the project (install.sh calls it)
 lean new <slug> [--title T] [--ideation]             open an intent and make it the active intent (--ideation: start with Ideation)
 lean use <intent>                                    switch the active intent (logged)
+lean use --none                                      no active intent in this clone, not even when there is only one (logged; not available in regulated mode)
 lean status                                          current progress and the next step (also updates the generated part of aidlc-state.md)
 lean stage start <id> [--unit U]                     create this stage's document from its template; mark it in progress
 lean stage done <id> [--unit U] --note "<text>"      record what this stage did
@@ -439,7 +442,7 @@ The version number at the end of each card is read from that folder's plugin.jso
 
 ## What has been tested
 
-- **Unit tests**: `python3 -W error::ResourceWarning -m unittest discover -s tests`, 303 in total, run on Python 3.9 and 3.12.
+- **Unit tests**: `python3 -W error::ResourceWarning -m unittest discover -s tests`, 311 in total, run on Python 3.9 and 3.12.
 
   | File | Count |
   |---|---|
@@ -453,6 +456,7 @@ The version number at the end of each card is read from that folder's plugin.jso
   | `test_v03_qa_fixes.py` (logic problems found in the v0.3 QA, including contracts counting as code) | 46 |
   | `test_v03_install_fixes.py` (on reinstall: keeping the templates people changed and teams added, offering `.kit-new` only once, and when the manifest or a template cannot be read) | 18 |
   | `test_v031_fixes.py` (the v0.3.1 fixes, including read-only shell commands and a find that only leaves the records out no longer being falsely blocked, and looking in decisions.md before asking) | 50 |
+  | `test_v032_use_none.py` (v0.3.2: `lean use --none`; a new clone is no longer gated by the only unreleased intent on the main branch) | 8 |
 
   Coverage: every gate (including v0.3's ideation), the approval rules (including the IDEATION hash, staleness, rejection and allow-list), stage commands and stage records, skipping Ideation and Operations as a whole, Operations stages after release, per-unit PLAN, tamper detection, multi-team units and CRs, contracts waiting for approvals like code, the release flow, the pstack quality pack, install and upgrade from v0.1, keeping templates the team changed or added on reinstall, parallel hooks, subfolder installs, masking. The instruction text itself is also checked: every command and every gate name mentioned in the always-on instructions, the skills and the templates really exists, and the word counts stay within limits (the always-on instructions at most 1,000 words, each of the 8 core skills at most 600 words; no limit for the pstack pack cards). Some tests are skipped where they cannot run: the 8 vendor_pstack tests when the pstack 0.15.32 source is not on the machine, 1 upgrade test when the git history lacks the v0.2.0 commit, and 2 letter-case tests on a case-sensitive file system (such as Linux's). Python 3.8 has not been run for real; the code has only been checked against 3.8 syntax.
 - **v0.2 simulated runs**: no kiro-cli and no real AI. A script fed every file write and command of the "AI" and every message of the "human" to the hooks, in the Kiro v3 hook format, through 4 scenarios: standard mode, standard mode with pstack, regulated (two units, PLAN approved per unit, one rejection), multi-team (two clones, one CR, one merge conflict). The aidlc-state.md example above came from these runs.
@@ -493,7 +497,8 @@ The version number at the end of each card is read from that folder's plugin.jso
   - most gates firing live (see "To be clear" above);
   - the fixes made after the v0.2 live tests, including whether the two reviewers really start at the same time now that the brief is in a file;
   - v0.3's Ideation, CI pipeline and Operations phases;
-  - the v0.3.1 fixes.
+  - the v0.3.1 fixes;
+  - v0.3.2's `lean use --none`.
 - **Large repos**: computing the code fingerprint borrows git's index cache and rereads only changed files; files not in git are read in full the first time. v0.2 measured on a 50,000-file repo (Apple M3 Pro): with an active intent, session start about 0.6 s and the commit check about 0.3 s; after the fingerprint cache in `.aidlc-lean/` was deleted, the first session start took about 0.8 s.
 
 ## Layout
@@ -503,9 +508,9 @@ install.sh                                installs the kit into a project
 kit/.kiro/steering/aidlc-lean.md          always-on rules (999 words)
 kit/.kiro/skills/aidlc-lean-*/            8 skills loaded on demand: ideation, inception, construction, release, operations, resume, multi-team, regulated (4,784 words in total)
 kit/.kiro/hooks/aidlc-lean-*.json         3 v3 hooks
-kit/.kiro/aidlc-lean/aidlc_lean.py        the only script (4,482 lines)
+kit/.kiro/aidlc-lean/aidlc_lean.py        the only script (4,507 lines)
 kit/.kiro/aidlc-lean/templates/           28 templates (5,502 words in total): 24 stage documents (v0.2's 9, plus v0.3's 7 Ideation, 1 CI pipeline and 7 Operations), plus aidlc-state.md, decisions.md, cr.md, lean.json
-tests/                                    unit tests (10 files, 303 tests)
+tests/                                    unit tests (11 files, 311 tests)
 docs/design-v0.2.md                       v0.2 design notes (§9 covers v0.3's Ideation, CI pipeline and Operations phases, §10 the v0.3.1 fixes)
 kit-pstack/                               optional pstack quality pack (10 cards, 3 subagents, MIT license)
 tools/vendor_pstack.py                    regenerates kit-pstack/ from the pstack source

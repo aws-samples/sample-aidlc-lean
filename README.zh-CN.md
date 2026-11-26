@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-AI-DLC（[awslabs/aidlc-workflows](https://github.com/awslabs/aidlc-workflows)）的轻量版，给 **Kiro CLI（v3 引擎）** 用。版本 0.3.1（只修问题，见设计说明 §10）。
+AI-DLC（[awslabs/aidlc-workflows](https://github.com/awslabs/aidlc-workflows)）的轻量版，给 **Kiro CLI（v3 引擎）** 用。版本 0.3.2（在 0.3.1 上加了 `lean use --none`，见"命令"；0.3.1 只修问题，见设计说明 §10）。
 
 > **免责声明**：这是示例代码，只用于演示和学习，不能直接用于生产。用在生产环境之前，请按你所在组织的安全和质量要求自己评审、测试和加固。它不是 AWS 官方的 AI-DLC，也不是 AWS 支持的产品。
 
@@ -34,7 +34,7 @@ v0.3 加回了 AI-DLC 的两段，都是**可选的**，默认不开：
 体量：
 
 - **每轮常驻说明**：999 词（装 pstack 包再加 144 词）。
-- **代码**：一个 Python 脚本，4,482 行，只用标准库。
+- **代码**：一个 Python 脚本，4,507 行，只用标准库。
 
 设计说明见 [docs/design-v0.2.md](docs/design-v0.2.md)。
 
@@ -302,12 +302,15 @@ Status: released (RELEASE approved)
 
 小改动（改错别字、改一个配置值、一个文件里的小修）不用开 intent，直接改；当前 intent 已经发布时也一样。受监管模式除外。
 
+一个 clone 没选过 intent 时，`aidlc-docs/` 下只有一个 intent 就自动用它（比如主分支上留着一个还没发布的 intent），写代码要等它的审批。要让这个 clone 不用 intent，跑 `lean use --none`：写代码不等阶段审批，配了 checks 时提交前照样要 verify 通过；`lean use <intent>` 或 `lean new` 结束它。受监管模式不能用。
+
 ## 命令
 
 ```
 lean init [--regulated] [--multi-team] [--team NAME]  在项目里建 aidlc-docs/（install.sh 会调用它）
 lean new <slug> [--title T] [--ideation]             开一个 intent，并设为当前 intent（--ideation：先走构想）
 lean use <intent>                                    切换当前 intent（记进日志）
+lean use --none                                      这个 clone 不用 intent，只有一个时也不自动用它（记进日志；受监管模式不能用）
 lean status                                          当前进度和下一步（顺手更新 aidlc-state.md 里生成的那段）
 lean stage start <id> [--unit U]                     按模板生成这个阶段的文档，标成进行中
 lean stage done <id> [--unit U] --note "<内容>"      记下这个阶段做了什么
@@ -439,7 +442,7 @@ python3 tools/vendor_pstack.py <pstack 目录>   # 或者指定一个 pstack 目
 
 ## 测过什么
 
-- **单元测试**：`python3 -W error::ResourceWarning -m unittest discover -s tests`，共 303 个，在 Python 3.9 和 3.12 上跑过。
+- **单元测试**：`python3 -W error::ResourceWarning -m unittest discover -s tests`，共 311 个，在 Python 3.9 和 3.12 上跑过。
 
   | 文件 | 个数 |
   |---|---|
@@ -453,6 +456,7 @@ python3 tools/vendor_pstack.py <pstack 目录>   # 或者指定一个 pstack 目
   | `test_v03_qa_fixes.py`（v0.3 QA 找到的逻辑问题，包括契约算代码） | 46 |
   | `test_v03_install_fixes.py`（重装时留下人改过和团队加的模板，`.kit-new` 只给一次，清单或模板读不了时） | 18 |
   | `test_v031_fixes.py`（v0.3.1 的修复，包括只读 shell 和只排除记录的 find 不再误拦、提问前先查 decisions.md） | 50 |
+  | `test_v032_use_none.py`（v0.3.2：`lean use --none`，主分支上只有一个没发布的 intent 时，新 clone 不再被它挡住） | 8 |
 
   覆盖：每道关卡（包括 v0.3 的 ideation）、审批规则（包括 IDEATION 的哈希、过期、驳回、白名单）、阶段命令和阶段记录、整段跳过构想和运维、发布后的运维阶段、每个单元的 PLAN、篡改可检测、多团队的单元和 CR、契约和代码一样等审批、发布流程、pstack 质量包、安装和从 v0.1 升级、重装时留下团队改过和自己加的模板、并行 hook、子目录安装、打码。还查了说明文字本身：常驻说明、技能卡和模板里提到的每条命令、每个关卡名都真的存在，字数没超（常驻说明不超过 1,000 词，8 张核心技能卡每张不超过 600 词；pstack 包的卡不设上限）。有些测试在跑不了的地方会跳过：本机没有 pstack 0.15.32 源码时，8 个 vendor_pstack 测试；git 历史里没有 v0.2.0 那个提交时，1 个升级测试；在分大小写的文件系统上（比如 Linux），2 个大小写测试。Python 3.8 没有真跑过，只按 3.8 的语法检查过。
 - **v0.2 的模拟跑**：没开 kiro-cli，也没有真的 AI。脚本按 Kiro v3 hook 的格式，把"AI"的每次写文件、跑命令和"人"发的每条消息都喂给 hook，走完了 4 个场景：普通模式、普通模式加 pstack、受监管（两个单元、每个单元批 PLAN、有一次驳回）、多团队（两个 clone、一个 CR、一次合并冲突）。上面 aidlc-state.md 的例子就是这样跑出来的。
@@ -493,7 +497,8 @@ python3 tools/vendor_pstack.py <pstack 目录>   # 或者指定一个 pstack 目
   - 大部分关卡在真机上被触发的情况（见上面"说清楚"）；
   - v0.2 真机测试之后的修复，包括派单写进文件后两个评审是不是真的同时开始；
   - v0.3 的构想、CI 流水线和运维段；
-  - v0.3.1 的修复。
+  - v0.3.1 的修复；
+  - v0.3.2 的 `lean use --none`。
 - **大仓库**：算代码指纹时借用 git 的索引缓存，只重读改过的文件；没进 git 的文件，第一次要整个读一遍。在 5 万个文件的仓库上测 v0.2（Apple M3 Pro）：有当前 intent 时会话开始约 0.6 秒，提交检查约 0.3 秒；删掉 `.aidlc-lean/` 里的指纹缓存后，第一次会话开始约 0.8 秒。
 
 ## 目录
@@ -503,9 +508,9 @@ install.sh                                安装到项目
 kit/.kiro/steering/aidlc-lean.md          常驻规则（999 词）
 kit/.kiro/skills/aidlc-lean-*/            8 张按需加载的技能卡：ideation、inception、construction、release、operations、resume、multi-team、regulated（共 4,784 词）
 kit/.kiro/hooks/aidlc-lean-*.json         3 个 v3 hook
-kit/.kiro/aidlc-lean/aidlc_lean.py        唯一的脚本（4,482 行）
+kit/.kiro/aidlc-lean/aidlc_lean.py        唯一的脚本（4,507 行）
 kit/.kiro/aidlc-lean/templates/           28 个模板（共 5,502 词）：24 个阶段文档（v0.2 的 9 个，加 v0.3 构想 7 个、CI 流水线 1 个、运维 7 个），加 aidlc-state.md、decisions.md、cr.md、lean.json
-tests/                                    单元测试（10 个文件，303 个）
+tests/                                    单元测试（11 个文件，311 个）
 docs/design-v0.2.md                       v0.2 的设计说明（§9 是 v0.3 的构想、CI 流水线和运维段，§10 是 v0.3.1 的修复）
 kit-pstack/                               可选的 pstack 质量包（10 张卡、3 个子代理、MIT 许可）
 tools/vendor_pstack.py                    从 pstack 源码重新生成 kit-pstack/
